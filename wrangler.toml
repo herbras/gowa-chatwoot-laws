@@ -1,0 +1,10 @@
+name = "gowa-chatwoot-laws"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+# Secrets are set with `wrangler secret put <NAME>`, never committed:
+# CHATWOOT_URL, CHATWOOT_TOKEN, CHATWOOT_ACCOUNT_ID, CHATWOOT_INBOX_SECRET,
+# GOWA_URL, GOWA_TOKEN, GOWA_WEBHOOK_SECRET, LEDGER_URL, SLACK_OPS_WEBHOOK
+
+[observability]
+enabled = true
