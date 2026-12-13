@@ -1,0 +1,148 @@
+import { createHmac } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { decide, parseEvent, type InboundEvent } from "../src/engine.js";
+import { detectIntent } from "../src/intent.js";
+import { lawById } from "../src/law.js";
+import { verifyChatwootSignature, verifyGowaSignature } from "../src/signature.js";
+import { walk } from "../src/journey.js";
+import { Effect } from "effect";
+
+const base: InboundEvent = {
+  signal: "message.created",
+  conversation: {
+    id: 42,
+    inbox: "wa",
+    status: "open",
+    priority: "medium",
+    labels: [],
+    agent: null,
+    team: null,
+    minutesSinceLastAgentReply: 0,
+  },
+  message: { text: "", fromCustomer: true },
+};
+
+const ids = (decisions: readonly { lawId: string }[]) => decisions.map((decision) => decision.lawId);
+
+describe("intent", () => {
+  it("reads a price question", () => {
+    expect(detectIntent("mas, harga paketnya berapa ya?").intent).toBe("price");
+  });
+
+  it("reads a refund request", () => {
+    expect(detectIntent("saya mau refund, produknya tidak sesuai").intent).toBe("refund");
+  });
+
+  it("admits when it does not know", () => {
+    const result = detectIntent("assalamualaikum");
+    expect(result.intent).toBe("unknown");
+    expect(result.confidence).toBe(0);
+  });
+});
+
+describe("engine", () => {
+  it("labels a price message and raises priority", () => {
+    const decisions = decide({ ...base, intent: "price" });
+    expect(ids(decisions)).toContain("R1.2");
+    const law = lawById("R1.2");
+    expect(law?.then.map((action) => action.kind)).toEqual(["add_label", "set_priority"]);
+  });
+
+  it("keeps refunds away from robots", () => {
+    const decisions = decide({ ...base, intent: "refund" });
+    const refund = decisions.find((decision) => decision.lawId === "R5.1");
+    expect(refund?.owner).toBe("offers");
+    expect(refund?.actions.some((action) => action.kind === "escalate")).toBe(true);
+  });
+
+  it("routes unclear intent to a person", () => {
+    expect(ids(decide({ ...base, intent: "unknown" }))).toContain("R7.1");
+  });
+
+  it("escalates an unowned bug after fifteen idle minutes", () => {
+    const decisions = decide({
+      ...base,
+      signal: "conversation.idle",
+      conversation: { ...base.conversation, labels: ["bug"], agent: null, minutesSinceLastAgentReply: 15 },
+    });
+    expect(ids(decisions)).toContain("R4.2");
+  });
+
+  it("does not escalate a bug that already has an owner", () => {
+    const decisions = decide({
+      ...base,
+      signal: "conversation.idle",
+      conversation: { ...base.conversation, labels: ["bug"], agent: "sari", minutesSinceLastAgentReply: 40 },
+    });
+    expect(ids(decisions)).not.toContain("R4.2");
+  });
+
+  it("wakes the operator when the number drops", () => {
+    const decisions = decide({
+      signal: "device.down",
+      conversation: { ...base.conversation, deviceState: "temporary_ban" },
+    });
+    expect(ids(decisions)).toContain("R0.1");
+  });
+
+  it("rejects an unknown signal instead of guessing", async () => {
+    const result = await Effect.runPromise(Effect.result(parseEvent({ signal: "nonsense" })));
+    expect(result._tag).toBe("Failure");
+  });
+});
+
+describe("signatures", () => {
+  const secret = "test-secret";
+  const body = JSON.stringify({ event: "message.created" });
+  const now = 1_800_000_000;
+
+  it("accepts a fresh GoWA signature", async () => {
+    const signature = createHmac("sha256", secret).update(`${now}.${body}`).digest("hex");
+    const headers = new Headers({
+      "x-webhook-timestamp": String(now),
+      "x-webhook-signature-256": `sha256=${signature}`,
+    });
+    expect(await verifyGowaSignature(body, headers, secret, { nowSeconds: now })).toBe(true);
+  });
+
+  it("rejects a replay from an hour ago", async () => {
+    const signature = createHmac("sha256", secret).update(`${now - 3600}.${body}`).digest("hex");
+    const headers = new Headers({
+      "x-webhook-timestamp": String(now - 3600),
+      "x-webhook-signature-256": `sha256=${signature}`,
+    });
+    expect(await verifyGowaSignature(body, headers, secret, { nowSeconds: now })).toBe(false);
+  });
+
+  it("rejects a tampered body", async () => {
+    const signature = createHmac("sha256", secret).update(`${now}.${body}`).digest("hex");
+    const headers = new Headers({
+      "x-webhook-timestamp": String(now),
+      "x-webhook-signature-256": `sha256=${signature}`,
+    });
+    expect(await verifyGowaSignature(`${body} `, headers, secret, { nowSeconds: now })).toBe(false);
+  });
+
+  it("accepts a fresh Chatwoot signature", async () => {
+    const signature = createHmac("sha256", secret).update(`${now}.${body}`).digest("hex");
+    const headers = new Headers({
+      "x-chatwoot-timestamp": String(now),
+      "x-chatwoot-signature": `sha256=${signature}`,
+    });
+    expect(await verifyChatwootSignature(body, headers, secret, { nowSeconds: now })).toBe(true);
+  });
+});
+
+describe("journey machine", () => {
+  it("walks from intake to closed", () => {
+    expect(walk(["TRIAGE", "QUOTE", "PAY", "ACTIVATE", "BREAK", "FIX", "RESOLVE"])).toBe("closed");
+  });
+
+  it("reopens a closed case", () => {
+    expect(walk(["RESOLVE", "REOPEN"])).toBe("intake");
+  });
+
+  it("ignores an event it does not expect", () => {
+    expect(walk(["ACTIVATE"])).toBe("intake");
+  });
+});
