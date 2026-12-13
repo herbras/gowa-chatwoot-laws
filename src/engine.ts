@@ -1,0 +1,172 @@
+import { Effect, Schema } from "effect";
+import { LAWS, lawsFor, type Action, type Condition, type Law, type Signal } from "./law.js";
+
+export interface ConversationSnapshot {
+  readonly id: number;
+  readonly inbox: string;
+  readonly status: "open" | "pending" | "resolved" | "snoozed";
+  readonly priority: "low" | "medium" | "high" | "urgent";
+  readonly labels: readonly string[];
+  readonly agent: string | null;
+  readonly team: string | null;
+  readonly minutesSinceLastAgentReply: number;
+  readonly daysUntilExpiry?: number | null;
+  readonly deviceState?: string | null;
+  readonly paymentState?: string | null;
+}
+
+export interface InboundEvent {
+  readonly signal: Signal;
+  readonly conversation: ConversationSnapshot;
+  readonly message?: { readonly text: string; readonly fromCustomer: boolean };
+  readonly intent?: string;
+}
+
+export interface Decision {
+  readonly lawId: string;
+  readonly journey: string;
+  readonly name: string;
+  readonly space: Law["space"];
+  readonly status: Law["status"];
+  readonly owner: Law["owner"];
+  readonly slaMinutes: number;
+  readonly actions: readonly Action[];
+}
+
+export class MalformedEvent extends Schema.TaggedError<MalformedEvent>()("MalformedEvent", {
+  reason: Schema.String,
+}) {}
+
+type FieldValue = string | number | boolean | readonly string[] | null | undefined;
+
+function fieldOf(event: InboundEvent, field: string): FieldValue {
+  switch (field) {
+    case "inbox":
+      return event.conversation.inbox;
+    case "status":
+      return event.conversation.status;
+    case "priority":
+      return event.conversation.priority;
+    case "labels":
+      return event.conversation.labels;
+    case "agent":
+      return event.conversation.agent;
+    case "team":
+      return event.conversation.team;
+    case "minutesSinceLastAgentReply":
+      return event.conversation.minutesSinceLastAgentReply;
+    case "daysUntilExpiry":
+      return event.conversation.daysUntilExpiry ?? null;
+    case "deviceState":
+      return event.conversation.deviceState ?? null;
+    case "paymentState":
+      return event.conversation.paymentState ?? null;
+    case "intent":
+      return event.intent ?? "unknown";
+    case "text":
+      return event.message?.text ?? "";
+    case "fromCustomer":
+      return event.message?.fromCustomer ?? false;
+    default:
+      return null;
+  }
+}
+
+export function matches(condition: Condition, event: InboundEvent): boolean {
+  const actual = fieldOf(event, condition.field);
+  const expected = condition.value;
+
+  switch (condition.op) {
+    case "exists":
+      return expected === false ? actual === null || actual === undefined : actual !== null && actual !== undefined;
+    case "eq":
+      return actual === expected;
+    case "neq":
+      return actual !== expected;
+    case "in":
+      return Array.isArray(expected) ? expected.includes(String(actual)) : false;
+    case "contains_any": {
+      if (!Array.isArray(expected) || !Array.isArray(actual)) return false;
+      return expected.some((value) => (actual as readonly string[]).includes(value));
+    }
+    case "gte":
+      return typeof actual === "number" && typeof expected === "number" && actual >= expected;
+    case "lte":
+      return typeof actual === "number" && typeof expected === "number" && actual <= expected;
+    default:
+      return false;
+  }
+}
+
+export function decide(event: InboundEvent, laws: readonly Law[] = lawsFor(event.signal)): readonly Decision[] {
+  return laws
+    .filter((law) => law.when.every((condition) => matches(condition, event)))
+    .map((law) => ({
+      lawId: law.id,
+      journey: law.journey,
+      name: law.name,
+      space: law.space,
+      status: law.status,
+      owner: law.owner,
+      slaMinutes: law.slaMinutes,
+      actions: law.then,
+    }));
+}
+
+const ConversationSchema = Schema.Struct({
+  id: Schema.Number,
+  inbox: Schema.String,
+  status: Schema.Literals(["open", "pending", "resolved", "snoozed"]),
+  priority: Schema.Literals(["low", "medium", "high", "urgent"]),
+  labels: Schema.Array(Schema.String),
+  agent: Schema.NullOr(Schema.String),
+  team: Schema.NullOr(Schema.String),
+  minutesSinceLastAgentReply: Schema.Number,
+  daysUntilExpiry: Schema.optional(Schema.NullOr(Schema.Number)),
+  deviceState: Schema.optional(Schema.NullOr(Schema.String)),
+  paymentState: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
+const SIGNALS: readonly Signal[] = [
+  "conversation.created",
+  "message.created",
+  "conversation.idle",
+  "conversation.resolved",
+  "device.down",
+  "payment.cleared",
+  "subscription.expiring",
+];
+
+const EventSchema = Schema.Struct({
+  signal: Schema.String,
+  conversation: ConversationSchema,
+  message: Schema.optional(
+    Schema.Struct({ text: Schema.String, fromCustomer: Schema.Boolean }),
+  ),
+  intent: Schema.optional(Schema.String),
+});
+
+/** Validate a raw webhook payload into an event. Bad input fails, it never guesses. */
+export const parseEvent = (raw: unknown): Effect.Effect<InboundEvent, MalformedEvent> =>
+  Effect.gen(function* () {
+    const decoded = yield* Effect.try({
+      try: () => Schema.decodeUnknownSync(EventSchema)(raw),
+      catch: (error) => new MalformedEvent({ reason: String(error) }),
+    });
+    const signal = decoded.signal as Signal;
+    if (!SIGNALS.includes(signal)) {
+      return yield* Effect.fail(new MalformedEvent({ reason: `unknown signal: ${decoded.signal}` }));
+    }
+    return {
+      signal,
+      conversation: decoded.conversation,
+      ...(decoded.message ? { message: decoded.message } : {}),
+      ...(decoded.intent ? { intent: decoded.intent } : {}),
+    };
+  });
+
+/** The whole pipeline for one webhook: validate, then decide. */
+export const run = (raw: unknown): Effect.Effect<readonly Decision[], MalformedEvent> =>
+  Effect.flatMap(parseEvent(raw), (event) => Effect.succeed(decide(event, LAWS)));
+
+export const activeLawCount = (): number => LAWS.length;
