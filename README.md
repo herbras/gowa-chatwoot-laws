@@ -14,12 +14,25 @@ A law in this repository has six parts, and nothing else:
 trigger | condition | action | owner | deadline | evidence
 ```
 
-Plus two fields that make it reviewable:
+Plus three fields that make it reviewable:
 
+- **surface**: backend, frontend or UX. A law belongs to exactly one, so two teams never both believe they own it
 - **decision**: the single decision the law makes, written as a sentence an operator can read
 - **revert**: how to undo it without editing a database
 
 A rule that changes no decision is not a law. It is noise. Delete it.
+
+## Three surfaces, 28 laws
+
+| Surface | Count | Lives in | Answers |
+| --- | --- | --- | --- |
+| Backend | 16 | Chatwoot automation, the worker, the ledger | who handles this, and what gets recorded |
+| Frontend | 6 | the agent console | what a person sees, and what a control refuses to do |
+| UX | 6 | copy, confirmation, accessibility | what a person reads, hears, and cannot do by accident |
+
+Frontend laws carry a render budget in milliseconds, because "eventually" is not a behaviour. The test suite refuses a frontend law without one, and refuses a backend law that renders anything.
+
+The three surfaces share one event vocabulary, so a single conversation can be traced from a WhatsApp message to the badge an agent sees and the sentence a customer reads.
 
 ## The five layers
 
@@ -45,7 +58,7 @@ GoWA is the only piece WhatsApp needs. Everything else is a channel Chatwoot alr
 | `src/journey.ts` | XState lifecycle a customer walks through |
 | `src/worker.ts` | Cloudflare Worker: verify, decide, execute bridge actions only |
 | `test/` | Lawbook invariants, engine behaviour, signature checks, journey transitions |
-| `LAWS.md` | The same lawbook as a table for humans, with journey and intent maps |
+| `LAWS.md` | The same lawbook as three tables for humans: backend, frontend, UX, plus journey and intent maps |
 
 ## Run it
 
@@ -65,7 +78,7 @@ Both commands are expected to pass on `main`. If a law is added without evidence
 4. Every law for that signal is evaluated in order. Matching laws produce decisions.
 5. Only **bridge** decisions run in the worker. Anything Chatwoot can do natively stays in Chatwoot, so each decision has exactly one owner.
 
-`GET /health` returns `{ "ok": true, "laws": 16 }`.
+`GET /health` returns `{ "ok": true, "laws": 28 }`.
 
 ## Deploy
 
