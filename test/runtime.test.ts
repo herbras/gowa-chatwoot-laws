@@ -91,6 +91,63 @@ describe("engine", () => {
   });
 });
 
+describe("surfaces", () => {
+  it("blocks a send while the line is down", () => {
+    const decisions = decide({
+      ...base,
+      signal: "send.requested",
+      conversation: { ...base.conversation, deviceState: "disconnected" },
+    });
+    const blocked = decisions.find((decision) => decision.lawId === "F1.2");
+    expect(blocked?.actions.map((action) => action.kind)).toEqual(["disable_control", "show_toast"]);
+  });
+
+  it("stays quiet when the line is healthy", () => {
+    const decisions = decide({
+      ...base,
+      signal: "send.requested",
+      conversation: { ...base.conversation, deviceState: "connected" },
+    });
+    expect(ids(decisions)).not.toContain("F1.2");
+  });
+
+  it("names the active filter in an empty list", () => {
+    const decisions = decide({
+      ...base,
+      signal: "list.filtered",
+      conversation: { ...base.conversation, filterCount: 2 },
+    });
+    expect(ids(decisions)).toContain("F1.6");
+  });
+
+  it("keeps the draft when a send fails", () => {
+    const decisions = decide({
+      ...base,
+      signal: "message.failed",
+      conversation: { ...base.conversation, messageState: "failed" },
+    });
+    expect(ids(decisions)).toContain("F1.4");
+  });
+
+  it("asks before closing a refund", () => {
+    const decisions = decide({
+      ...base,
+      signal: "close.requested",
+      conversation: { ...base.conversation, labels: ["refund"] },
+    });
+    expect(ids(decisions)).toContain("U1.6");
+  });
+
+  it("does not ask twice for an ordinary close", () => {
+    const decisions = decide({
+      ...base,
+      signal: "close.requested",
+      conversation: { ...base.conversation, labels: ["intent-price"] },
+    });
+    expect(ids(decisions)).not.toContain("U1.6");
+  });
+});
+
 describe("signatures", () => {
   const secret = "test-secret";
   const body = JSON.stringify({ event: "message.created" });
