@@ -13,6 +13,10 @@ export interface ConversationSnapshot {
   readonly daysUntilExpiry?: number | null;
   readonly deviceState?: string | null;
   readonly paymentState?: string | null;
+  /** Surface state: what the screen knows at the moment the law fires. */
+  readonly messageState?: "pending" | "sent" | "failed" | null;
+  readonly filterCount?: number;
+  readonly pendingAck?: boolean;
 }
 
 export interface InboundEvent {
@@ -61,6 +65,12 @@ function fieldOf(event: InboundEvent, field: string): FieldValue {
       return event.conversation.deviceState ?? null;
     case "paymentState":
       return event.conversation.paymentState ?? null;
+    case "messageState":
+      return event.conversation.messageState ?? null;
+    case "filterCount":
+      return event.conversation.filterCount ?? 0;
+    case "pendingAck":
+      return event.conversation.pendingAck ?? false;
     case "intent":
       return event.intent ?? "unknown";
     case "text":
@@ -125,6 +135,9 @@ const ConversationSchema = Schema.Struct({
   daysUntilExpiry: Schema.optional(Schema.NullOr(Schema.Number)),
   deviceState: Schema.optional(Schema.NullOr(Schema.String)),
   paymentState: Schema.optional(Schema.NullOr(Schema.String)),
+  messageState: Schema.optional(Schema.NullOr(Schema.Literals(["pending", "sent", "failed"]))),
+  filterCount: Schema.optional(Schema.Number),
+  pendingAck: Schema.optional(Schema.Boolean),
 });
 
 const SIGNALS: readonly Signal[] = [
@@ -135,6 +148,12 @@ const SIGNALS: readonly Signal[] = [
   "device.down",
   "payment.cleared",
   "subscription.expiring",
+  "console.opened",
+  "conversation.selected",
+  "send.requested",
+  "close.requested",
+  "message.failed",
+  "list.filtered",
 ];
 
 const EventSchema = Schema.Struct({
