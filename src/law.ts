@@ -5,7 +5,7 @@
  * way back. Anything that does not change a decision is not a law, it is noise.
  */
 
-export type JourneyId = "J0" | "J1" | "J2" | "J3" | "J4" | "J5" | "J6" | "J7";
+export type JourneyId = "J0" | "J1" | "J2" | "J3" | "J4" | "J5" | "J6" | "J7" | "J8";
 
 export type Signal =
   | "conversation.created"
@@ -21,7 +21,11 @@ export type Signal =
   | "send.requested"
   | "close.requested"
   | "message.failed"
-  | "list.filtered";
+  | "list.filtered"
+  // the desk decides who answers, and what it remembers
+  | "handoff.requested"
+  | "bot.error"
+  | "settings.opened";
 
 /** Where the law runs. Native means no code outside Chatwoot is required. */
 export type LawSpace =
@@ -32,7 +36,8 @@ export type LawSpace =
   | "worker"
   | "erp"
   | "console.ui"
-  | "copy";
+  | "copy"
+  | "agentbot";
 
 export type LawStatus = "native" | "bridge" | "enterprise" | "unverified";
 
@@ -50,6 +55,13 @@ export type ActionKind =
   | "announce"
   | "copy_rule"
   | "log_event"
+  // who answers, and what is remembered
+  | "route_to_bot"
+  | "route_to_human"
+  | "write_context"
+  | "attach_note"
+  | "require_setting"
+  | "audit_setting"
   // what a system does
   | "assign_team"
   | "assign_agent"
@@ -832,6 +844,276 @@ export const LAWS: readonly Law[] = [
     decision: "When the machine is unsure, the customer gets one question with three options, not a menu of ten.",
     revert: "Replace the template; the intent-unclear label stays as history.",
     evidence: "detectIntent returns unknown with confidence 0 when no keyword matches (src/intent.ts, verified 2026-12-13).",
+  },
+  // ------------------------------- J8: who answers, and what the desk remembers
+  {
+    id: "A1.1",
+    surface: "backend",
+    journey: "J8",
+    name: "The bot owns a short list",
+    on: "message.created",
+    when: [
+      { field: "fromCustomer", op: "eq", value: true },
+      { field: "intent", op: "in", value: ["price", "access", "renewal"] },
+    ],
+    then: [{ kind: "route_to_bot", value: "allowlist" }],
+    owner: "support",
+    slaMinutes: 5,
+    status: "bridge",
+    space: "agentbot",
+    decision: "The bot answers three kinds of question and nothing else.",
+    revert: "Remove the intent from the allowlist; the bot stops routing to itself.",
+    evidence: "Chatwoot attaches agent bots per inbox and the bot receives message_created events (AgentBotListener, verified 2026-12-14).",
+  },
+  {
+    id: "A1.2",
+    surface: "backend",
+    journey: "J8",
+    name: "Money and breakage never meet the bot",
+    on: "message.created",
+    when: [
+      { field: "fromCustomer", op: "eq", value: true },
+      { field: "intent", op: "in", value: ["refund", "breakage"] },
+    ],
+    then: [{ kind: "route_to_human", value: "first-response" }],
+    owner: "offers",
+    slaMinutes: 15,
+    status: "bridge",
+    space: "agentbot",
+    decision: "A complaint about money or a broken product is a human's first message, not a bot's.",
+    revert: "Widen the allowlist again; the routing decision is logged per conversation.",
+    evidence: "Bot routing is a per-inbox attachment, so exclusion is a routing rule the bot service enforces (verified 2026-12-14).",
+  },
+  {
+    id: "A1.3",
+    surface: "backend",
+    journey: "J8",
+    name: "Handoff carries context",
+    on: "handoff.requested",
+    when: [{ field: "botAssignee", op: "exists", value: true }],
+    then: [
+      { kind: "write_context", value: "handoff-summary" },
+      { kind: "attach_note", value: "handoff-note" },
+    ],
+    owner: "support",
+    slaMinutes: 2,
+    status: "bridge",
+    space: "agentbot",
+    decision: "A human who takes over reads what the customer already said instead of asking again.",
+    revert: "Clear the conversation attribute; the note stays as history.",
+    evidence: "Conversations carry a custom_attributes jsonb and messages carry a private flag (verified 2026-12-14).",
+  },
+  {
+    id: "A1.4",
+    surface: "backend",
+    journey: "J8",
+    name: "Two misses end the bot's turn",
+    on: "handoff.requested",
+    when: [{ field: "botMisses", op: "gte", value: 2 }],
+    then: [{ kind: "route_to_human", value: "after-two-misses" }],
+    owner: "support",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "agentbot",
+    decision: "The bot gets two attempts, then a person owns the case.",
+    revert: "Reset the counter by hand if the customer asks to keep talking to the bot.",
+    evidence: "The bot receives every message event, so the miss counter belongs to the bot service (verified 2026-12-14).",
+  },
+  {
+    id: "A1.5",
+    surface: "backend",
+    journey: "J8",
+    name: "Closed hours change the first answer",
+    on: "message.created",
+    when: [
+      { field: "fromCustomer", op: "eq", value: true },
+      { field: "workingHours", op: "eq", value: "closed" },
+    ],
+    then: [{ kind: "route_to_bot", value: "after-hours" }],
+    owner: "support",
+    slaMinutes: 5,
+    status: "bridge",
+    space: "agentbot",
+    decision: "Outside working hours the bot answers and says when a person returns.",
+    revert: "Delete the inbox working hours; the bot then treats every hour as open.",
+    evidence: "WorkingHour rows are stored per inbox with day_of_week, open and close times (verified 2026-12-14).",
+  },
+  {
+    id: "A1.6",
+    surface: "backend",
+    journey: "J8",
+    name: "A broken bot opens the case",
+    on: "bot.error",
+    when: [{ field: "setting.keep_pending_on_bot_failure", op: "eq", value: false }],
+    then: [{ kind: "route_to_human", value: "bot-failure" }],
+    owner: "ops",
+    slaMinutes: 0,
+    status: "native",
+    space: "chatwoot.inbox-setting",
+    decision: "A bot that fails moves the case to a person instead of leaving it pending forever.",
+    revert: "Flip keep_pending_on_bot_failure back to true and the case stays pending on failure.",
+    evidence: "Account setting keep_pending_on_bot_failure controls what happens after a bot webhook fails (verified 2026-12-14).",
+  },
+  {
+    id: "S1.1",
+    surface: "backend",
+    journey: "J8",
+    name: "Auto-resolve leaves a waiting customer alone",
+    on: "conversation.idle",
+    when: [
+      { field: "waitingSince", op: "eq", value: true },
+      { field: "setting.auto_resolve_ignore_waiting", op: "neq", value: true },
+    ],
+    then: [{ kind: "require_setting", value: "auto_resolve_ignore_waiting=true" }],
+    owner: "support",
+    slaMinutes: 0,
+    status: "native",
+    space: "chatwoot.inbox-setting",
+    decision: "A case waiting on the customer is never closed by a timer.",
+    revert: "Turn the setting off again; already resolved cases stay resolved.",
+    evidence: "Account settings auto_resolve_after, auto_resolve_message and auto_resolve_ignore_waiting (verified 2026-12-14).",
+  },
+  {
+    id: "S1.2",
+    surface: "backend",
+    journey: "J3",
+    name: "One thread per customer per inbox",
+    on: "conversation.created",
+    when: [
+      { field: "inbox", op: "eq", value: "wa" },
+      { field: "setting.lock_to_single_conversation", op: "neq", value: true },
+    ],
+    then: [{ kind: "require_setting", value: "lock_to_single_conversation=true" }],
+    owner: "support",
+    slaMinutes: 0,
+    status: "native",
+    space: "chatwoot.inbox-setting",
+    decision: "Context is not split across three threads with the same person.",
+    revert: "Unlock the inbox; new conversations start again per message.",
+    evidence: "Inbox column lock_to_single_conversation, default false (verified 2026-12-14).",
+  },
+  {
+    id: "C1.1",
+    surface: "backend",
+    journey: "J2",
+    name: "The order reference lives on the conversation",
+    on: "message.created",
+    when: [
+      { field: "fromCustomer", op: "eq", value: true },
+      { field: "intent", op: "eq", value: "buy" },
+    ],
+    then: [{ kind: "write_context", value: "order-ref" }],
+    owner: "sales",
+    slaMinutes: 5,
+    status: "bridge",
+    space: "worker",
+    decision: "The order number is a field an agent can query, not a sentence buried in chat.",
+    revert: "Clear the attribute; the ledger row remains the record.",
+    evidence: "Conversation custom_attributes is jsonb and its definitions use attribute_model conversation_attribute (verified 2026-12-14).",
+  },
+  {
+    id: "C1.2",
+    surface: "backend",
+    journey: "J3",
+    name: "Plan and expiry are written by the ledger only",
+    on: "payment.cleared",
+    when: [{ field: "paymentState", op: "eq", value: "cleared" }],
+    then: [{ kind: "write_context", value: "plan-expiry" }],
+    owner: "support",
+    slaMinutes: 15,
+    status: "bridge",
+    space: "erp",
+    decision: "One writer owns the facts about what the customer bought.",
+    revert: "Re-run the ledger sync; agents cannot edit these fields by policy.",
+    evidence: "Contact attributes are defined with attribute_model contact_attribute, separate from conversation and company attributes (verified 2026-12-14).",
+  },
+  {
+    id: "C1.3",
+    surface: "backend",
+    journey: "J5",
+    name: "Evidence is an attachment plus a reference",
+    on: "message.created",
+    when: [
+      { field: "fromCustomer", op: "eq", value: true },
+      { field: "intent", op: "eq", value: "refund" },
+    ],
+    then: [{ kind: "attach_note", value: "refund-evidence" }],
+    owner: "offers",
+    slaMinutes: 30,
+    status: "native",
+    space: "chatwoot.automation",
+    decision: "Proof of payment is stored as a file with a reference, never retyped as text.",
+    revert: "Delete the attachment; the note keeps the reference.",
+    evidence: "Messages carry attachments and a private flag for internal notes (verified 2026-12-14).",
+  },
+  {
+    id: "A2.1",
+    surface: "frontend",
+    budgetMs: 300,
+    journey: "J8",
+    name: "The console says who is answering",
+    on: "conversation.selected",
+    when: [{ field: "botAssignee", op: "exists", value: true }],
+    then: [
+      { kind: "render_badge", value: "answering-bot" },
+      { kind: "enable_control", value: "takeover" },
+    ],
+    owner: "support",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "console.ui",
+    decision: "An agent never talks over a bot, and can take over in one click.",
+    revert: "Assign the conversation back to the bot; the badge returns.",
+    evidence: "Conversation assignee_agent_bot_id is separate from assignee_id, and unassigned counts both (verified 2026-12-14).",
+  },
+  {
+    id: "S2.1",
+    surface: "frontend",
+    budgetMs: 400,
+    journey: "J8",
+    name: "Settings show the effective value and its source",
+    on: "settings.opened",
+    when: [{ field: "setting.source", op: "exists", value: true }],
+    then: [{ kind: "render_badge", value: "effective-value-source" }],
+    owner: "ops",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "console.ui",
+    decision: "Nobody debugs a setting without knowing whether the inbox or the account is winning.",
+    revert: "Remove the badge; the underlying value is unchanged.",
+    evidence: "Inbox-level settings such as CSAT and working hours override account defaults (verified 2026-12-14).",
+  },
+  {
+    id: "U8.1",
+    surface: "ux",
+    journey: "J8",
+    name: "The bot says it is a bot",
+    on: "conversation.created",
+    when: [{ field: "inbox", op: "eq", value: "wa" }],
+    then: [{ kind: "copy_rule", value: "bot-disclosure" }],
+    owner: "support",
+    slaMinutes: 5,
+    status: "native",
+    space: "copy",
+    decision: "The first automated message says what it is and how to reach a person.",
+    revert: "Replace the template; the disclosure obligation does not go away.",
+    evidence: "Bot replies are ordinary outgoing messages, so nothing in the transcript marks them as automated (verified 2026-12-14).",
+  },
+  {
+    id: "U8.2",
+    surface: "ux",
+    journey: "J8",
+    name: "Handoff copy says what was passed",
+    on: "handoff.requested",
+    when: [{ field: "botAssignee", op: "exists", value: true }],
+    then: [{ kind: "copy_rule", value: "handoff-message" }],
+    owner: "support",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "copy",
+    decision: "The customer knows a person is taking over, what was already passed on, and when to expect a reply.",
+    revert: "Replace the template; the handoff itself already happened.",
+    evidence: "Handoff is an assignment change, so the sentence is operator copy (verified 2026-12-14).",
   },
 ];
 
