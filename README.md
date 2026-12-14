@@ -22,13 +22,13 @@ Plus three fields that make it reviewable:
 
 A rule that changes no decision is not a law. It is noise. Delete it.
 
-## Three surfaces, 52 laws
+## Three surfaces, 64 laws
 
 | Surface | Count | Lives in | Answers |
 | --- | --- | --- | --- |
-| Backend | 27 | Chatwoot automation, the worker, the ledger | who handles this, and what gets recorded |
-| Frontend | 12 | the agent console | what a person sees, and what a control refuses to do |
-| UX | 13 | copy, confirmation, accessibility | what a person reads, hears, and cannot do by accident |
+| Backend | 35 | Chatwoot automation, the worker, the ledger | who handles this, and what gets recorded |
+| Frontend | 14 | the agent console | what a person sees, and what a control refuses to do |
+| UX | 15 | copy, confirmation, accessibility | what a person reads, hears, and cannot do by accident |
 
 Frontend laws carry a render budget in milliseconds, because "eventually" is not a behaviour. The test suite refuses a frontend law without one, and refuses a backend law that renders anything.
 
@@ -83,7 +83,7 @@ Both commands are expected to pass on `main`. If a law is added without evidence
 4. Every law for that signal is evaluated in order. Matching laws produce decisions.
 5. Only **bridge** decisions run in the worker. Anything Chatwoot can do natively stays in Chatwoot, so each decision has exactly one owner.
 
-`GET /health` returns `{ "ok": true, "laws": 52 }`.
+`GET /health` returns `{ "ok": true, "laws": 64 }`.
 
 ## Deploy
 
