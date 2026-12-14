@@ -14,6 +14,7 @@ const JOURNEYS: Record<string, { name: string; intent: string; promise: string }
   J5: { name: "Wants out", intent: "I want my money back", promise: "a human decision with a trail" },
   J6: { name: "Decides to stay or leave", intent: "when does this expire, is it still worth it", promise: "one honest offer before expiry" },
   J7: { name: "Unclear intent", intent: "not sure what I need yet", promise: "a person reads it first" },
+  J8: { name: "Bot and human share the desk", intent: "I want an answer now, and a person when it matters", promise: "the right speaker, with the context already passed" },
 };
 
 const SURFACES: { id: Surface; title: string; note: string }[] = [
