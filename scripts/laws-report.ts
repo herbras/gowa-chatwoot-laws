@@ -38,19 +38,20 @@ const row = (cells: readonly string[]) => `| ${cells.join(" | ")} |`;
 
 const table = (laws: readonly Law[]) => {
   const lines = [
-    row(["id", "journey", "on", "decision", "owner", "deadline", "budget", "runs in", "status"]),
-    row(["---", "---", "---", "---", "---", "---", "---", "---", "---"]),
+    row(["id", "trigger", "decision", "owner", "deadline", "runs in", "status"]),
+    row(["---", "---", "---", "---", "---", "---", "---"]),
   ];
   for (const law of laws) {
+    const deadline =
+      law.slaMinutes === 0 ? "immediate" : `${law.slaMinutes}m`;
+    const withBudget = law.budgetMs === undefined ? deadline : `${deadline}, ${law.budgetMs}ms render`;
     lines.push(
       row([
         law.id,
-        law.journey,
-        `\`${law.on}\``,
+        `${law.journey} · \`${law.on}\``,
         law.decision,
         law.owner,
-        law.slaMinutes === 0 ? "immediate" : `${law.slaMinutes}m`,
-        law.budgetMs === undefined ? "-" : `${law.budgetMs}ms`,
+        withBudget,
         `\`${law.space}\``,
         `\`${law.status}\``,
       ]),
