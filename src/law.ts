@@ -14,7 +14,14 @@ export type Signal =
   | "conversation.resolved"
   | "device.down"
   | "payment.cleared"
-  | "subscription.expiring";
+  | "subscription.expiring"
+  // surfaces: what an agent's screen does
+  | "console.opened"
+  | "conversation.selected"
+  | "send.requested"
+  | "close.requested"
+  | "message.failed"
+  | "list.filtered";
 
 /** Where the law runs. Native means no code outside Chatwoot is required. */
 export type LawSpace =
@@ -23,11 +30,27 @@ export type LawSpace =
   | "chatwoot.webhook"
   | "gowa.webhook"
   | "worker"
-  | "erp";
+  | "erp"
+  | "console.ui"
+  | "copy";
 
 export type LawStatus = "native" | "bridge" | "enterprise" | "unverified";
 
 export type ActionKind =
+  // what a screen renders
+  | "render_badge"
+  | "render_banner"
+  | "render_empty_state"
+  | "render_skeleton"
+  | "disable_control"
+  | "enable_control"
+  | "focus_control"
+  | "show_toast"
+  | "confirm_dialog"
+  | "announce"
+  | "copy_rule"
+  | "log_event"
+  // what a system does
   | "assign_team"
   | "assign_agent"
   | "add_label"
@@ -57,9 +80,15 @@ export interface Action {
   readonly minutes?: number;
 }
 
+/** Which surface the law governs. A law belongs to exactly one. */
+export type Surface = "backend" | "frontend" | "ux";
+
 export interface Law {
   /** Stable id. Never reuse one, never renumber. */
   readonly id: string;
+  readonly surface: Surface;
+  /** Screen budget in milliseconds. Required for frontend and ux laws, absent for backend. */
+  readonly budgetMs?: number;
   readonly journey: JourneyId;
   readonly name: string;
   readonly on: Signal;
@@ -81,6 +110,7 @@ export interface Law {
 export const LAWS: readonly Law[] = [
   {
     id: "R0.1",
+    surface: "backend",
     journey: "J0",
     name: "Number down alarm",
     on: "device.down",
@@ -98,6 +128,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R1.1",
+    surface: "backend",
     journey: "J1",
     name: "First reply on a new lead",
     on: "conversation.created",
@@ -117,6 +148,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R1.2",
+    surface: "backend",
     journey: "J1",
     name: "Price question is classified",
     on: "message.created",
@@ -138,6 +170,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R1.3",
+    surface: "backend",
     journey: "J1",
     name: "Unanswered price question is rescued",
     on: "conversation.idle",
@@ -159,6 +192,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R2.1",
+    surface: "backend",
     journey: "J2",
     name: "Buying signal reaches the ledger",
     on: "message.created",
@@ -180,6 +214,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R2.2",
+    surface: "backend",
     journey: "J2",
     name: "Closed conversation becomes a ledger outcome",
     on: "conversation.resolved",
@@ -195,6 +230,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R3.1",
+    surface: "backend",
     journey: "J3",
     name: "Paid customer gets access",
     on: "payment.cleared",
@@ -213,6 +249,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R3.2",
+    surface: "backend",
     journey: "J3",
     name: "Silent onboarding is nudged once",
     on: "conversation.idle",
@@ -234,6 +271,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R4.1",
+    surface: "backend",
     journey: "J4",
     name: "Breakage is triaged as high",
     on: "message.created",
@@ -256,6 +294,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R4.2",
+    surface: "backend",
     journey: "J4",
     name: "Unowned bug is escalated",
     on: "conversation.idle",
@@ -278,6 +317,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R4.3",
+    surface: "backend",
     journey: "J4",
     name: "Resolution asks for a score",
     on: "conversation.resolved",
@@ -293,6 +333,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R5.1",
+    surface: "backend",
     journey: "J5",
     name: "Refund request is locked to humans",
     on: "message.created",
@@ -316,6 +357,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R5.2",
+    surface: "backend",
     journey: "J5",
     name: "Pending stall escalates",
     on: "conversation.idle",
@@ -337,6 +379,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R6.1",
+    surface: "backend",
     journey: "J6",
     name: "Renewal window opens",
     on: "subscription.expiring",
@@ -355,6 +398,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R6.2",
+    surface: "backend",
     journey: "J6",
     name: "Silent renewal is marked at risk",
     on: "conversation.resolved",
@@ -373,6 +417,7 @@ export const LAWS: readonly Law[] = [
   },
   {
     id: "R7.1",
+    surface: "backend",
     journey: "J7",
     name: "Unclear intent is not answered by a robot",
     on: "message.created",
@@ -391,6 +436,238 @@ export const LAWS: readonly Law[] = [
     decision: "When the intent is unclear, a person reads it first.",
     revert: "Remove the label; the assignment can be changed by any agent.",
     evidence: "Chatwoot content conditions are keyword based; Captain free-text conditions require the enterprise classifier (verified 2026-12-13).",
+  },
+  // ---------------------------------------------------------------- frontend
+  {
+    id: "F1.1",
+    surface: "frontend",
+    budgetMs: 1500,
+    journey: "J0",
+    name: "Console opens with device truth",
+    on: "console.opened",
+    when: [{ field: "deviceState", op: "neq", value: "connected" }],
+    then: [
+      { kind: "render_banner", value: "device-offline" },
+      { kind: "log_event", value: "device.offline_seen_by_agent" },
+    ],
+    owner: "ops",
+    slaMinutes: 5,
+    status: "bridge",
+    space: "console.ui",
+    decision: "An agent never types into a dead line without seeing that it is dead.",
+    revert: "Hide the banner by binding; the event log keeps the sighting.",
+    evidence: "GoWA emits device.disconnected, device.logged_out and device.temporary_ban events (verified 2026-12-13).",
+  },
+  {
+    id: "F1.2",
+    surface: "frontend",
+    budgetMs: 300,
+    journey: "J0",
+    name: "Send is blocked while the line is down",
+    on: "send.requested",
+    when: [{ field: "deviceState", op: "neq", value: "connected" }],
+    then: [
+      { kind: "disable_control", value: "composer.send" },
+      { kind: "show_toast", value: "device-offline-send-blocked" },
+    ],
+    owner: "ops",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "console.ui",
+    decision: "A message is either sent or visibly refused, never swallowed.",
+    revert: "Re-enable the control when the device reports connected again.",
+    evidence: "Chatwoot composer exposes isReplyButtonDisabled in ReplyBox.vue (verified 2026-12-13).",
+  },
+  {
+    id: "F1.3",
+    surface: "frontend",
+    budgetMs: 300,
+    journey: "J1",
+    name: "Intent badge only shows when the label is registered",
+    on: "conversation.selected",
+    when: [{ field: "intent", op: "neq", value: "unknown" }],
+    then: [
+      { kind: "render_badge", value: "intent" },
+      { kind: "log_event", value: "intent.badge_rendered" },
+    ],
+    owner: "support",
+    slaMinutes: 0,
+    status: "native",
+    space: "console.ui",
+    decision: "An intent badge that cannot render is a label nobody registered, and it is treated as a defect.",
+    revert: "Remove the label from the conversation; the badge disappears on next render.",
+    evidence: "ConversationCard.vue renders labels only when they match accountLabels (verified 2026-12-13).",
+  },
+  {
+    id: "F1.4",
+    surface: "frontend",
+    budgetMs: 500,
+    journey: "J4",
+    name: "A failed send keeps the draft",
+    on: "message.failed",
+    when: [{ field: "messageState", op: "eq", value: "failed" }],
+    then: [
+      { kind: "show_toast", value: "send-failed-retry" },
+      { kind: "focus_control", value: "composer.editor" },
+    ],
+    owner: "support",
+    slaMinutes: 0,
+    status: "native",
+    space: "console.ui",
+    decision: "The customer's words survive a failed send, so nobody retypes them from memory.",
+    revert: "Drafts can be discarded per conversation by the agent.",
+    evidence: "ReplyBox.vue autosaves a draft per conversation key before sending (verified 2026-12-13).",
+  },
+  {
+    id: "F1.5",
+    surface: "frontend",
+    budgetMs: 200,
+    journey: "J1",
+    name: "One send per intent",
+    on: "send.requested",
+    when: [{ field: "pendingAck", op: "eq", value: true }],
+    then: [
+      { kind: "disable_control", value: "composer.send" },
+      { kind: "log_event", value: "send.duplicate_blocked" },
+    ],
+    owner: "ops",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "console.ui",
+    decision: "A double click never becomes two WhatsApp messages.",
+    revert: "Re-enable on acknowledgement or after a timeout of ten seconds.",
+    evidence: "GoWA accepts every REST send it receives; the duplicate guard must live on the client (verified 2026-12-13).",
+  },
+  {
+    id: "F1.6",
+    surface: "frontend",
+    budgetMs: 400,
+    journey: "J7",
+    name: "An empty list names its filter",
+    on: "list.filtered",
+    when: [{ field: "filterCount", op: "gte", value: 1 }],
+    then: [
+      { kind: "render_empty_state", value: "no-match-show-filter" },
+    ],
+    owner: "support",
+    slaMinutes: 0,
+    status: "native",
+    space: "console.ui",
+    decision: "Nobody concludes a customer is missing when the list is only filtered.",
+    revert: "Clear the filter chips; the empty state disappears.",
+    evidence: "Chatwoot EmptyState.vue renders a title and a message, so the active filter can be named (verified 2026-12-13).",
+  },
+
+  // --------------------------------------------------------------------- ux
+  {
+    id: "U1.1",
+    surface: "ux",
+    journey: "J1",
+    name: "The greeting names the next step",
+    on: "conversation.created",
+    when: [{ field: "inbox", op: "eq", value: "wa" }],
+    then: [{ kind: "copy_rule", value: "greeting" }],
+    owner: "sales",
+    slaMinutes: 5,
+    status: "native",
+    space: "copy",
+    decision: "The first message tells a stranger what happens next, in two sentences or fewer.",
+    revert: "Swap the template; sent messages stay in history.",
+    evidence: "Chatwoot inbox greeting_message and automation send_message accept operator copy (verified 2026-12-13).",
+  },
+  {
+    id: "U1.2",
+    surface: "ux",
+    journey: "J5",
+    name: "Money is answered without a promise",
+    on: "message.created",
+    when: [
+      { field: "fromCustomer", op: "eq", value: true },
+      { field: "intent", op: "eq", value: "refund" },
+    ],
+    then: [{ kind: "copy_rule", value: "refund-acknowledgement" }],
+    owner: "offers",
+    slaMinutes: 30,
+    status: "native",
+    space: "copy",
+    decision: "The customer learns who decides and by when, and hears no amount and no date from a bot.",
+    revert: "Replace the template; the escalation law still owns the decision.",
+    evidence: "Chatwoot automation send_message carries operator copy; R5.1 keeps the decision with billing (verified 2026-12-13).",
+  },
+  {
+    id: "U1.3",
+    surface: "ux",
+    journey: "J4",
+    name: "Error copy names the failure",
+    on: "message.created",
+    when: [
+      { field: "fromCustomer", op: "eq", value: true },
+      { field: "intent", op: "eq", value: "breakage" },
+    ],
+    then: [{ kind: "copy_rule", value: "breakage-acknowledgement" }],
+    owner: "support",
+    slaMinutes: 15,
+    status: "native",
+    space: "copy",
+    decision: "The reply says what broke, what happens next and what the customer should do.",
+    revert: "Replace the template; the bug label and the ticket stay.",
+    evidence: "Chatwoot message templates are plain text per inbox, so copy is a configuration decision (verified 2026-12-13).",
+  },
+  {
+    id: "U1.4",
+    surface: "ux",
+    budgetMs: 300,
+    journey: "J4",
+    name: "Colour is never the only signal",
+    on: "conversation.selected",
+    when: [{ field: "priority", op: "in", value: ["high", "urgent"] }],
+    then: [
+      { kind: "render_badge", value: "priority-with-text" },
+      { kind: "announce", value: "priority-read-by-screen-reader" },
+    ],
+    owner: "support",
+    slaMinutes: 0,
+    status: "native",
+    space: "console.ui",
+    decision: "A red card and an urgent card are not the same thing to a person who cannot see red.",
+    revert: "Remove the text label; the colour returns but the law is violated.",
+    evidence: "WCAG 2.2 SC 1.4.1 (use of colour) and ConversationCard.vue CardPriorityIcon (verified 2026-12-13).",
+  },
+  {
+    id: "U1.5",
+    surface: "ux",
+    budgetMs: 300,
+    journey: "J4",
+    name: "A new customer message is announced",
+    on: "message.created",
+    when: [{ field: "fromCustomer", op: "eq", value: true }],
+    then: [{ kind: "announce", value: "new-inbound" }],
+    owner: "support",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "console.ui",
+    decision: "A blind agent hears a new message arrive instead of discovering it later.",
+    revert: "Turn the live region off per user; the message still arrives.",
+    evidence: "WCAG 2.2 SC 4.1.3 (status messages) (verified 2026-12-13).",
+  },
+  {
+    id: "U1.6",
+    surface: "ux",
+    journey: "J5",
+    name: "Closing a refund asks first",
+    on: "close.requested",
+    when: [{ field: "labels", op: "contains_any", value: ["refund", "escalated"] }],
+    then: [
+      { kind: "confirm_dialog", value: "close-refund-confirm" },
+      { kind: "log_event", value: "close.refund_confirmed" },
+    ],
+    owner: "offers",
+    slaMinutes: 0,
+    status: "bridge",
+    space: "console.ui",
+    decision: "A money conversation is never closed by a stray keystroke.",
+    revert: "Reopen the conversation; the confirmation is logged either way.",
+    evidence: "Chatwoot conversation status is a single toggle_status call, so the guard must sit in the console (verified 2026-12-13).",
   },
 ];
 
