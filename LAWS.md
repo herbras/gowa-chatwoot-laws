@@ -2,7 +2,7 @@
 
 Generated from `src/law.ts` by `node scripts/laws-report.ts`. Do not edit by hand: change the data, then regenerate.
 
-Total: **28 laws** across three surfaces. Every law has one decision, one owner, one deadline, one piece of evidence and one way back.
+Total: **37 laws** across three surfaces. Every law has one decision, one owner, one deadline, one piece of evidence and one way back.
 
 ## Backend (16)
 
@@ -27,7 +27,7 @@ Runs in Chatwoot's automation engine, in the worker, or in the ledger. Decides w
 | R6.2 | J6 | `conversation.resolved` | A renewal that never got an answer is counted as at risk, not as pending forever. | sales | immediate | - | `chatwoot.webhook` | `bridge` |
 | R7.1 | J7 | `message.created` | When the intent is unclear, a person reads it first. | support | 30m | - | `chatwoot.automation` | `native` |
 
-## Frontend (6)
+## Frontend (10)
 
 Runs in the agent console. Decides what a person sees and what a control refuses to do. Every one carries a render budget in milliseconds.
 
@@ -39,8 +39,12 @@ Runs in the agent console. Decides what a person sees and what a control refuses
 | F1.4 | J4 | `message.failed` | The customer's words survive a failed send, so nobody retypes them from memory. | support | immediate | 500ms | `console.ui` | `native` |
 | F1.5 | J1 | `send.requested` | A double click never becomes two WhatsApp messages. | ops | immediate | 200ms | `console.ui` | `bridge` |
 | F1.6 | J7 | `list.filtered` | Nobody concludes a customer is missing when the list is only filtered. | support | immediate | 400ms | `console.ui` | `native` |
+| F2.1 | J2 | `conversation.selected` | An agent answers about payment from the ledger, not from memory. | sales | immediate | 400ms | `console.ui` | `bridge` |
+| F3.1 | J3 | `conversation.selected` | Nobody asks a paying customer for a step the system already knows. | support | immediate | 400ms | `console.ui` | `bridge` |
+| F5.1 | J5 | `conversation.selected` | Any agent who opens a money case sees who decides it, before typing. | offers | immediate | 300ms | `console.ui` | `bridge` |
+| F6.1 | J6 | `conversation.selected` | An agent sees the expiry date before the customer has to say it. | sales | immediate | 300ms | `console.ui` | `bridge` |
 
-## UX (6)
+## UX (11)
 
 Runs in copy, confirmation and accessibility. Decides what a person reads, hears and cannot do by accident.
 
@@ -52,6 +56,11 @@ Runs in copy, confirmation and accessibility. Decides what a person reads, hears
 | U1.4 | J4 | `conversation.selected` | A red card and an urgent card are not the same thing to a person who cannot see red. | support | immediate | 300ms | `console.ui` | `native` |
 | U1.5 | J4 | `message.created` | A blind agent hears a new message arrive instead of discovering it later. | support | immediate | 300ms | `console.ui` | `bridge` |
 | U1.6 | J5 | `close.requested` | A money conversation is never closed by a stray keystroke. | offers | immediate | - | `console.ui` | `bridge` |
+| U0.1 | J0 | `device.down` | Waiting customers hear what happened and when to expect an answer, with no blame and no guess. | ops | 10m | - | `copy` | `bridge` |
+| U2.1 | J2 | `message.created` | A buyer never has to ask twice where to pay. | sales | 5m | - | `copy` | `native` |
+| U3.1 | J3 | `payment.cleared` | A paid customer reads where to log in and what to do if it fails, in the same message. | support | 15m | - | `copy` | `bridge` |
+| U6.1 | J6 | `subscription.expiring` | The message carries one offer, one date and no pressure. | sales | 60m | - | `copy` | `bridge` |
+| U7.1 | J7 | `message.created` | When the machine is unsure, the customer gets one question with three options, not a menu of ten. | support | 30m | - | `copy` | `native` |
 
 ## Journeys and intents
 
