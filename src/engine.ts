@@ -23,6 +23,11 @@ export interface ConversationSnapshot {
   readonly workingHours?: "open" | "closed";
   readonly waitingSince?: boolean;
   readonly hasAttachment?: boolean;
+  /** Quality and housekeeping state. */
+  readonly csatScore?: number | null;
+  readonly contactDuplicate?: boolean;
+  readonly previousAgent?: string | null;
+  readonly bulkCount?: number;
 }
 
 export interface InboundEvent {
@@ -92,6 +97,14 @@ function fieldOf(event: InboundEvent, field: string): FieldValue {
       return event.conversation.waitingSince ?? false;
     case "hasAttachment":
       return event.conversation.hasAttachment ?? false;
+    case "csatScore":
+      return event.conversation.csatScore ?? null;
+    case "contactDuplicate":
+      return event.conversation.contactDuplicate ?? false;
+    case "previousAgent":
+      return event.conversation.previousAgent ?? null;
+    case "bulkCount":
+      return event.conversation.bulkCount ?? 0;
     case "intent":
       return event.intent ?? "unknown";
     case "text":
@@ -164,6 +177,10 @@ const ConversationSchema = Schema.Struct({
   workingHours: Schema.optional(Schema.Literals(["open", "closed"])),
   waitingSince: Schema.optional(Schema.Boolean),
   hasAttachment: Schema.optional(Schema.Boolean),
+  csatScore: Schema.optional(Schema.NullOr(Schema.Number)),
+  contactDuplicate: Schema.optional(Schema.Boolean),
+  previousAgent: Schema.optional(Schema.NullOr(Schema.String)),
+  bulkCount: Schema.optional(Schema.Number),
 });
 
 const SIGNALS: readonly Signal[] = [
@@ -183,6 +200,11 @@ const SIGNALS: readonly Signal[] = [
   "handoff.requested",
   "bot.error",
   "settings.opened",
+  "csat.received",
+  "campaign.triggered",
+  "conversation.reopened",
+  "copilot.suggested",
+  "bulk.requested",
 ];
 
 const EventSchema = Schema.Struct({
