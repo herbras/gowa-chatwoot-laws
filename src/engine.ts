@@ -17,11 +17,19 @@ export interface ConversationSnapshot {
   readonly messageState?: "pending" | "sent" | "failed" | null;
   readonly filterCount?: number;
   readonly pendingAck?: boolean;
+  /** Desk state: who answers, whether the door is open, and what the case waits on. */
+  readonly botAssignee?: string | null;
+  readonly botMisses?: number;
+  readonly workingHours?: "open" | "closed";
+  readonly waitingSince?: boolean;
+  readonly hasAttachment?: boolean;
 }
 
 export interface InboundEvent {
   readonly signal: Signal;
   readonly conversation: ConversationSnapshot;
+  /** Effective settings at the moment of the event, keyed without the "setting." prefix. */
+  readonly settings?: Readonly<Record<string, string | number | boolean>>;
   readonly message?: { readonly text: string; readonly fromCustomer: boolean };
   readonly intent?: string;
 }
@@ -44,6 +52,9 @@ export class MalformedEvent extends Schema.TaggedError<MalformedEvent>()("Malfor
 type FieldValue = string | number | boolean | readonly string[] | null | undefined;
 
 function fieldOf(event: InboundEvent, field: string): FieldValue {
+  if (field.startsWith("setting.")) {
+    return event.settings?.[field.slice("setting.".length)] ?? null;
+  }
   switch (field) {
     case "inbox":
       return event.conversation.inbox;
@@ -71,6 +82,16 @@ function fieldOf(event: InboundEvent, field: string): FieldValue {
       return event.conversation.filterCount ?? 0;
     case "pendingAck":
       return event.conversation.pendingAck ?? false;
+    case "botAssignee":
+      return event.conversation.botAssignee ?? null;
+    case "botMisses":
+      return event.conversation.botMisses ?? 0;
+    case "workingHours":
+      return event.conversation.workingHours ?? "open";
+    case "waitingSince":
+      return event.conversation.waitingSince ?? false;
+    case "hasAttachment":
+      return event.conversation.hasAttachment ?? false;
     case "intent":
       return event.intent ?? "unknown";
     case "text":
@@ -138,6 +159,11 @@ const ConversationSchema = Schema.Struct({
   messageState: Schema.optional(Schema.NullOr(Schema.Literals(["pending", "sent", "failed"]))),
   filterCount: Schema.optional(Schema.Number),
   pendingAck: Schema.optional(Schema.Boolean),
+  botAssignee: Schema.optional(Schema.NullOr(Schema.String)),
+  botMisses: Schema.optional(Schema.Number),
+  workingHours: Schema.optional(Schema.Literals(["open", "closed"])),
+  waitingSince: Schema.optional(Schema.Boolean),
+  hasAttachment: Schema.optional(Schema.Boolean),
 });
 
 const SIGNALS: readonly Signal[] = [
@@ -154,6 +180,9 @@ const SIGNALS: readonly Signal[] = [
   "close.requested",
   "message.failed",
   "list.filtered",
+  "handoff.requested",
+  "bot.error",
+  "settings.opened",
 ];
 
 const EventSchema = Schema.Struct({
@@ -163,6 +192,11 @@ const EventSchema = Schema.Struct({
     Schema.Struct({ text: Schema.String, fromCustomer: Schema.Boolean }),
   ),
   intent: Schema.optional(Schema.String),
+  settings: Schema.optional(Schema.Record(Schema.String, Schema.Union([
+    Schema.String,
+    Schema.Number,
+    Schema.Boolean,
+  ]))),
 });
 
 /** Validate a raw webhook payload into an event. Bad input fails, it never guesses. */
@@ -179,6 +213,7 @@ export const parseEvent = (raw: unknown): Effect.Effect<InboundEvent, MalformedE
     return {
       signal,
       conversation: decoded.conversation,
+      ...(decoded.settings ? { settings: decoded.settings } : {}),
       ...(decoded.message ? { message: decoded.message } : {}),
       ...(decoded.intent ? { intent: decoded.intent } : {}),
     };
