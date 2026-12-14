@@ -9,6 +9,25 @@ const SPACES = new Set([
   "gowa.webhook",
   "worker",
   "erp",
+  "console.ui",
+  "copy",
+]);
+
+const SURFACES = new Set(["backend", "frontend", "ux"]);
+
+const RENDER_ACTIONS = new Set([
+  "render_badge",
+  "render_banner",
+  "render_empty_state",
+  "render_skeleton",
+  "disable_control",
+  "enable_control",
+  "focus_control",
+  "show_toast",
+  "confirm_dialog",
+  "announce",
+  "copy_rule",
+  "log_event",
 ]);
 
 describe("lawbook", () => {
@@ -37,6 +56,30 @@ describe("lawbook", () => {
   it("gives every law at least one action", () => {
     for (const law of LAWS) {
       expect(law.then.length, `${law.id} actions`).toBeGreaterThan(0);
+    }
+  });
+
+  it("names one surface per law, and covers all three", () => {
+    for (const law of LAWS) {
+      expect(SURFACES.has(law.surface), `${law.id} surface`).toBe(true);
+    }
+    for (const surface of SURFACES) {
+      const count = LAWS.filter((law) => law.surface === surface).length;
+      expect(count, `${surface} laws`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it("gives every frontend law a render budget in milliseconds", () => {
+    for (const law of LAWS.filter((item) => item.surface === "frontend")) {
+      expect(law.budgetMs, `${law.id} budget`).toBeGreaterThan(0);
+      expect(law.budgetMs, `${law.id} budget must be a screen budget`).toBeLessThanOrEqual(2000);
+    }
+  });
+
+  it("keeps backend laws out of the screen", () => {
+    for (const law of LAWS.filter((item) => item.surface === "backend")) {
+      const rendering = law.then.filter((action) => RENDER_ACTIONS.has(action.kind));
+      expect(rendering, `${law.id} renders nothing`).toHaveLength(0);
     }
   });
 
