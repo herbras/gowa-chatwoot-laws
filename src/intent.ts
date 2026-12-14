@@ -7,7 +7,7 @@
  * justifies it.
  */
 
-export type Intent = "price" | "buy" | "access" | "breakage" | "refund" | "renewal" | "unknown";
+export type Intent = "price" | "buy" | "access" | "breakage" | "refund" | "renewal" | "deletion" | "unknown";
 
 export const INTENT_KEYWORDS: Record<Exclude<Intent, "unknown">, readonly string[]> = {
   price: ["harga", "biaya", "tarif", "price", "pricing", "paket", "berapa", "cost"],
@@ -16,6 +16,7 @@ export const INTENT_KEYWORDS: Record<Exclude<Intent, "unknown">, readonly string
   breakage: ["error", "gagal", "tidak bisa", "gak bisa", "blank", "lemot", "bug", "rusak", "crash"],
   refund: ["refund", "kembalikan", "batal", "uang kembali", "kecewa", "tipu", "lapor"],
   renewal: ["perpanjang", "perpanjangan", "habis", "langganan", "renew", "expired", "kadaluarsa"],
+  deletion: ["hapus data", "hapus akun", "delete my data", "gdpr", "privasi", "jangan kirim lagi", "unsubscribe"],
 };
 
 export interface IntentResult {
