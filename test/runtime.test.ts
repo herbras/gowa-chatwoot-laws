@@ -220,6 +220,46 @@ describe("settings laws", () => {
   });
 });
 
+describe("the desk audits itself", () => {
+  it("turns a bad score into a ticket", () => {
+    const decisions = decide({
+      ...base,
+      signal: "csat.received",
+      conversation: { ...base.conversation, csatScore: 1 },
+    });
+    const followUp = decisions.find((decision) => decision.lawId === "Q1.2");
+    expect(followUp?.actions.map((action) => action.kind)).toContain("create_ticket");
+  });
+
+  it("leaves a good score alone", () => {
+    const decisions = decide({
+      ...base,
+      signal: "csat.received",
+      conversation: { ...base.conversation, csatScore: 5 },
+    });
+    expect(ids(decisions)).not.toContain("Q1.2");
+  });
+
+  it("sends a deletion request to a person", () => {
+    const decisions = decide({ ...base, intent: "deletion" });
+    expect(ids(decisions)).toContain("D1.2");
+  });
+
+  it("asks for a single bot provider", () => {
+    const decisions = decide({ ...base, signal: "settings.opened", settings: { exclusive_bot_provider: false } });
+    expect(ids(decisions)).toContain("A3.1");
+  });
+
+  it("confirms a bulk change above four cases", () => {
+    const decisions = decide({
+      ...base,
+      signal: "bulk.requested",
+      conversation: { ...base.conversation, bulkCount: 12 },
+    });
+    expect(ids(decisions)).toContain("W2.1");
+  });
+});
+
 describe("signatures", () => {
   const secret = "test-secret";
   const body = JSON.stringify({ event: "message.created" });
