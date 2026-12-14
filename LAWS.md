@@ -2,9 +2,9 @@
 
 Generated from `src/law.ts` by `node scripts/laws-report.ts`. Do not edit by hand: change the data, then regenerate.
 
-Total: **52 laws** across three surfaces. Every law has one decision, one owner, one deadline, one piece of evidence and one way back.
+Total: **64 laws** across three surfaces. Every law has one decision, one owner, one deadline, one piece of evidence and one way back.
 
-## Backend (27)
+## Backend (35)
 
 Runs in Chatwoot's automation engine, in the worker, or in the ledger. Decides who handles a case and what the system records.
 
@@ -37,8 +37,16 @@ Runs in Chatwoot's automation engine, in the worker, or in the ledger. Decides w
 | C1.1 | J2 · `message.created` | The order number is a field an agent can query, not a sentence buried in chat. | sales | 5m | `worker` | `bridge` |
 | C1.2 | J3 · `payment.cleared` | One writer owns the facts about what the customer bought. | support | 15m | `erp` | `bridge` |
 | C1.3 | J5 · `message.created` | Proof of payment is stored as a file with a reference, never retyped as text. | offers | 30m | `chatwoot.automation` | `native` |
+| Q1.1 | J9 · `conversation.idle` | An inbox with no SLA policy cannot claim a response time, so it must be given one. | support | immediate | `chatwoot.inbox-setting` | `enterprise` |
+| Q1.2 | J9 · `csat.received` | A score of two or less becomes a task with an owner, not a number in a report. | support | 60m | `worker` | `bridge` |
+| A3.1 | J9 · `settings.opened` | Two bots answering the same inbox is a defect, not a feature. | ops | immediate | `chatwoot.inbox-setting` | `native` |
+| N1.1 | J9 · `campaign.triggered` | A proactive message never arrives at two in the morning. | sales | immediate | `chatwoot.inbox-setting` | `native` |
+| D1.1 | J9 · `conversation.created` | History is not answered twice, and no agent replies from a half-empty contact. | support | 10m | `worker` | `bridge` |
+| D1.2 | J9 · `message.created` | A request to delete data is answered by a person with authority, never by a template. | ops | 60m | `chatwoot.automation` | `native` |
+| G1.1 | J9 · `settings.opened` | A change to who answers whom leaves a name and a time. | ops | immediate | `chatwoot.inbox-setting` | `enterprise` |
+| R9.1 | J9 · `conversation.reopened` | The person who knows the history keeps it, instead of a queue redistributing it. | support | 5m | `chatwoot.automation` | `native` |
 
-## Frontend (12)
+## Frontend (14)
 
 Runs in the agent console. Decides what a person sees and what a control refuses to do. Every one carries a render budget in milliseconds.
 
@@ -56,8 +64,10 @@ Runs in the agent console. Decides what a person sees and what a control refuses
 | F6.1 | J6 · `conversation.selected` | An agent sees the expiry date before the customer has to say it. | sales | immediate, 300ms render | `console.ui` | `bridge` |
 | A2.1 | J8 · `conversation.selected` | An agent never talks over a bot, and can take over in one click. | support | immediate, 300ms render | `console.ui` | `bridge` |
 | S2.1 | J8 · `settings.opened` | Nobody debugs a setting without knowing whether the inbox or the account is winning. | ops | immediate, 400ms render | `console.ui` | `bridge` |
+| Q2.1 | J9 · `conversation.selected` | An agent sees the clock, not the post-mortem. | support | immediate, 300ms render | `console.ui` | `bridge` |
+| W2.1 | J9 · `bulk.requested` | A bulk change above four cases is confirmed with the count in the sentence. | support | immediate, 300ms render | `console.ui` | `bridge` |
 
-## UX (13)
+## UX (15)
 
 Runs in copy, confirmation and accessibility. Decides what a person reads, hears and cannot do by accident.
 
@@ -76,6 +86,8 @@ Runs in copy, confirmation and accessibility. Decides what a person reads, hears
 | U7.1 | J7 · `message.created` | When the machine is unsure, the customer gets one question with three options, not a menu of ten. | support | 30m | `copy` | `native` |
 | U8.1 | J8 · `conversation.created` | The first automated message says what it is and how to reach a person. | support | 5m | `copy` | `native` |
 | U8.2 | J8 · `handoff.requested` | The customer knows a person is taking over, what was already passed on, and when to expect a reply. | support | immediate | `copy` | `bridge` |
+| U9.1 | J9 · `copilot.suggested` | A suggestion is labelled as a draft and never sent without a human keystroke. | support | immediate | `copy` | `bridge` |
+| U9.2 | J9 · `csat.received` | The follow-up says what will change, and asks no second survey. | support | 30m | `copy` | `native` |
 
 ## Journeys and intents
 
@@ -90,6 +102,7 @@ Runs in copy, confirmation and accessibility. Decides what a person reads, hears
 | J6 | Decides to stay or leave | "when does this expire, is it still worth it" | one honest offer before expiry |
 | J7 | Unclear intent | "not sure what I need yet" | a person reads it first |
 | J8 | Bot and human share the desk | "I want an answer now, and a person when it matters" | the right speaker, with the context already passed |
+| J9 | The desk audits itself | "internal: the promise must be measurable" | a score, a clock and an audit trail that survive a bad week |
 
 ## Keywords the engine reads
 
@@ -103,6 +116,7 @@ Deterministic on purpose: auditable, cheap, testable. Brittle on slang, which is
 | breakage | error, gagal, tidak bisa, gak bisa, blank, lemot, bug, rusak, crash |
 | refund | refund, kembalikan, batal, uang kembali, kecewa, tipu, lapor |
 | renewal | perpanjang, perpanjangan, habis, langganan, renew, expired, kadaluarsa |
+| deletion | hapus data, hapus akun, delete my data, gdpr, privasi, jangan kirim lagi, unsubscribe |
 
 ## Review checklist
 
