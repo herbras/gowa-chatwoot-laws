@@ -11,6 +11,7 @@ const SPACES = new Set([
   "erp",
   "console.ui",
   "copy",
+  "agentbot",
 ]);
 
 const SURFACES = new Set(["backend", "frontend", "ux"]);
@@ -84,7 +85,7 @@ describe("lawbook", () => {
   });
 
   it("leaves no journey without a law on every surface", () => {
-    const journeys = ["J0", "J1", "J2", "J3", "J4", "J5", "J6", "J7"];
+    const journeys = ["J0", "J1", "J2", "J3", "J4", "J5", "J6", "J7", "J8"];
     for (const journey of journeys) {
       for (const surface of SURFACES) {
         const count = LAWS.filter((law) => law.journey === journey && law.surface === surface).length;
