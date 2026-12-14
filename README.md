@@ -64,6 +64,7 @@ GoWA is the only piece WhatsApp needs. Everything else is a channel Chatwoot alr
 | `test/` | Lawbook invariants, engine behaviour, signature checks, journey transitions |
 | `LAWS.md` | The same lawbook as three tables for humans: backend, frontend, UX, plus journey and intent maps |
 | `docs/conversation-model.md` | Where context lives, which settings win, and who answers when |
+| `docs/coverage-register.md` | Every Chatwoot capability we rely on, the law that governs it, and the gaps |
 
 ## Run it
 
