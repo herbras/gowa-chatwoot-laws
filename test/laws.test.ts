@@ -83,6 +83,16 @@ describe("lawbook", () => {
     }
   });
 
+  it("leaves no journey without a law on every surface", () => {
+    const journeys = ["J0", "J1", "J2", "J3", "J4", "J5", "J6", "J7"];
+    for (const journey of journeys) {
+      for (const surface of SURFACES) {
+        const count = LAWS.filter((law) => law.journey === journey && law.surface === surface).length;
+        expect(count, `${journey} needs a ${surface} law`).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
   it("covers every journey at least once", () => {
     const journeys = new Set(LAWS.map((law) => law.journey));
     for (const journey of ["J0", "J1", "J2", "J3", "J4", "J5", "J6", "J7"]) {
