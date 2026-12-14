@@ -2,9 +2,9 @@
 
 Generated from `src/law.ts` by `node scripts/laws-report.ts`. Do not edit by hand: change the data, then regenerate.
 
-Total: **37 laws** across three surfaces. Every law has one decision, one owner, one deadline, one piece of evidence and one way back.
+Total: **52 laws** across three surfaces. Every law has one decision, one owner, one deadline, one piece of evidence and one way back.
 
-## Backend (16)
+## Backend (27)
 
 Runs in Chatwoot's automation engine, in the worker, or in the ledger. Decides who handles a case and what the system records.
 
@@ -26,8 +26,19 @@ Runs in Chatwoot's automation engine, in the worker, or in the ledger. Decides w
 | R6.1 | J6 · `subscription.expiring` | Seven days before expiry a customer hears one concrete offer. | sales | 60m | `erp` | `bridge` |
 | R6.2 | J6 · `conversation.resolved` | A renewal that never got an answer is counted as at risk, not as pending forever. | sales | immediate | `chatwoot.webhook` | `bridge` |
 | R7.1 | J7 · `message.created` | When the intent is unclear, a person reads it first. | support | 30m | `chatwoot.automation` | `native` |
+| A1.1 | J8 · `message.created` | The bot answers three kinds of question and nothing else. | support | 5m | `agentbot` | `bridge` |
+| A1.2 | J8 · `message.created` | A complaint about money or a broken product is a human's first message, not a bot's. | offers | 15m | `agentbot` | `bridge` |
+| A1.3 | J8 · `handoff.requested` | A human who takes over reads what the customer already said instead of asking again. | support | 2m | `agentbot` | `bridge` |
+| A1.4 | J8 · `handoff.requested` | The bot gets two attempts, then a person owns the case. | support | immediate | `agentbot` | `bridge` |
+| A1.5 | J8 · `message.created` | Outside working hours the bot answers and says when a person returns. | support | 5m | `agentbot` | `bridge` |
+| A1.6 | J8 · `bot.error` | A bot that fails moves the case to a person instead of leaving it pending forever. | ops | immediate | `chatwoot.inbox-setting` | `native` |
+| S1.1 | J8 · `conversation.idle` | A case waiting on the customer is never closed by a timer. | support | immediate | `chatwoot.inbox-setting` | `native` |
+| S1.2 | J3 · `conversation.created` | Context is not split across three threads with the same person. | support | immediate | `chatwoot.inbox-setting` | `native` |
+| C1.1 | J2 · `message.created` | The order number is a field an agent can query, not a sentence buried in chat. | sales | 5m | `worker` | `bridge` |
+| C1.2 | J3 · `payment.cleared` | One writer owns the facts about what the customer bought. | support | 15m | `erp` | `bridge` |
+| C1.3 | J5 · `message.created` | Proof of payment is stored as a file with a reference, never retyped as text. | offers | 30m | `chatwoot.automation` | `native` |
 
-## Frontend (10)
+## Frontend (12)
 
 Runs in the agent console. Decides what a person sees and what a control refuses to do. Every one carries a render budget in milliseconds.
 
@@ -43,8 +54,10 @@ Runs in the agent console. Decides what a person sees and what a control refuses
 | F3.1 | J3 · `conversation.selected` | Nobody asks a paying customer for a step the system already knows. | support | immediate, 400ms render | `console.ui` | `bridge` |
 | F5.1 | J5 · `conversation.selected` | Any agent who opens a money case sees who decides it, before typing. | offers | immediate, 300ms render | `console.ui` | `bridge` |
 | F6.1 | J6 · `conversation.selected` | An agent sees the expiry date before the customer has to say it. | sales | immediate, 300ms render | `console.ui` | `bridge` |
+| A2.1 | J8 · `conversation.selected` | An agent never talks over a bot, and can take over in one click. | support | immediate, 300ms render | `console.ui` | `bridge` |
+| S2.1 | J8 · `settings.opened` | Nobody debugs a setting without knowing whether the inbox or the account is winning. | ops | immediate, 400ms render | `console.ui` | `bridge` |
 
-## UX (11)
+## UX (13)
 
 Runs in copy, confirmation and accessibility. Decides what a person reads, hears and cannot do by accident.
 
@@ -61,6 +74,8 @@ Runs in copy, confirmation and accessibility. Decides what a person reads, hears
 | U3.1 | J3 · `payment.cleared` | A paid customer reads where to log in and what to do if it fails, in the same message. | support | 15m | `copy` | `bridge` |
 | U6.1 | J6 · `subscription.expiring` | The message carries one offer, one date and no pressure. | sales | 60m | `copy` | `bridge` |
 | U7.1 | J7 · `message.created` | When the machine is unsure, the customer gets one question with three options, not a menu of ten. | support | 30m | `copy` | `native` |
+| U8.1 | J8 · `conversation.created` | The first automated message says what it is and how to reach a person. | support | 5m | `copy` | `native` |
+| U8.2 | J8 · `handoff.requested` | The customer knows a person is taking over, what was already passed on, and when to expect a reply. | support | immediate | `copy` | `bridge` |
 
 ## Journeys and intents
 
@@ -74,6 +89,7 @@ Runs in copy, confirmation and accessibility. Decides what a person reads, hears
 | J5 | Wants out | "I want my money back" | a human decision with a trail |
 | J6 | Decides to stay or leave | "when does this expire, is it still worth it" | one honest offer before expiry |
 | J7 | Unclear intent | "not sure what I need yet" | a person reads it first |
+| J8 | Bot and human share the desk | "I want an answer now, and a person when it matters" | the right speaker, with the context already passed |
 
 ## Keywords the engine reads
 
