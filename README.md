@@ -22,17 +22,19 @@ Plus three fields that make it reviewable:
 
 A rule that changes no decision is not a law. It is noise. Delete it.
 
-## Three surfaces, 37 laws
+## Three surfaces, 52 laws
 
 | Surface | Count | Lives in | Answers |
 | --- | --- | --- | --- |
-| Backend | 16 | Chatwoot automation, the worker, the ledger | who handles this, and what gets recorded |
-| Frontend | 10 | the agent console | what a person sees, and what a control refuses to do |
-| UX | 11 | copy, confirmation, accessibility | what a person reads, hears, and cannot do by accident |
+| Backend | 27 | Chatwoot automation, the worker, the ledger | who handles this, and what gets recorded |
+| Frontend | 12 | the agent console | what a person sees, and what a control refuses to do |
+| UX | 13 | copy, confirmation, accessibility | what a person reads, hears, and cannot do by accident |
 
 Frontend laws carry a render budget in milliseconds, because "eventually" is not a behaviour. The test suite refuses a frontend law without one, and refuses a backend law that renders anything.
 
 Every journey carries at least one law on each surface, and the test suite enforces that matrix: no journey is backend-only, and no surface is decoration.
+
+Journey J8 is the desk itself: the bot answers a short list, a human takes money and breakage, and a handoff carries its context. The mechanics behind it, including where conversation context is stored and which setting wins, are in [docs/conversation-model.md](docs/conversation-model.md).
 
 The three surfaces share one event vocabulary, so a single conversation can be traced from a WhatsApp message to the badge an agent sees and the sentence a customer reads.
 
@@ -61,6 +63,7 @@ GoWA is the only piece WhatsApp needs. Everything else is a channel Chatwoot alr
 | `src/worker.ts` | Cloudflare Worker: verify, decide, execute bridge actions only |
 | `test/` | Lawbook invariants, engine behaviour, signature checks, journey transitions |
 | `LAWS.md` | The same lawbook as three tables for humans: backend, frontend, UX, plus journey and intent maps |
+| `docs/conversation-model.md` | Where context lives, which settings win, and who answers when |
 
 ## Run it
 
@@ -80,7 +83,7 @@ Both commands are expected to pass on `main`. If a law is added without evidence
 4. Every law for that signal is evaluated in order. Matching laws produce decisions.
 5. Only **bridge** decisions run in the worker. Anything Chatwoot can do natively stays in Chatwoot, so each decision has exactly one owner.
 
-`GET /health` returns `{ "ok": true, "laws": 37 }`.
+`GET /health` returns `{ "ok": true, "laws": 52 }`.
 
 ## Deploy
 
