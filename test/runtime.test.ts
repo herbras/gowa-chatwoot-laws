@@ -148,6 +148,78 @@ describe("surfaces", () => {
   });
 });
 
+describe("who answers", () => {
+  it("keeps refunds away from the bot", () => {
+    const decisions = decide({ ...base, intent: "refund" });
+    const route = decisions.find((decision) => decision.lawId === "A1.2");
+    expect(route?.actions.map((action) => action.kind)).toEqual(["route_to_human"]);
+  });
+
+  it("lets the bot answer a price question", () => {
+    const decisions = decide({ ...base, intent: "price" });
+    expect(ids(decisions)).toContain("A1.1");
+    expect(ids(decisions)).not.toContain("A1.2");
+  });
+
+  it("hands off after two misses", () => {
+    const decisions = decide({
+      ...base,
+      signal: "handoff.requested",
+      conversation: { ...base.conversation, botMisses: 2, botAssignee: "faq-bot" },
+    });
+    expect(ids(decisions)).toContain("A1.4");
+    expect(ids(decisions)).toContain("A1.3");
+  });
+
+  it("sends the bot in after hours", () => {
+    const decisions = decide({
+      ...base,
+      conversation: { ...base.conversation, workingHours: "closed" },
+    });
+    expect(ids(decisions)).toContain("A1.5");
+  });
+
+  it("opens the case when the bot is broken", () => {
+    const decisions = decide({
+      ...base,
+      signal: "bot.error",
+      settings: { keep_pending_on_bot_failure: false },
+    });
+    expect(ids(decisions)).toContain("A1.6");
+  });
+});
+
+describe("settings laws", () => {
+  it("asks for auto resolve to ignore a waiting customer", () => {
+    const decisions = decide({
+      ...base,
+      signal: "conversation.idle",
+      conversation: { ...base.conversation, waitingSince: true },
+      settings: { auto_resolve_ignore_waiting: false },
+    });
+    expect(ids(decisions)).toContain("S1.1");
+  });
+
+  it("stays quiet when the setting is already right", () => {
+    const decisions = decide({
+      ...base,
+      signal: "conversation.idle",
+      conversation: { ...base.conversation, waitingSince: true },
+      settings: { auto_resolve_ignore_waiting: true },
+    });
+    expect(ids(decisions)).not.toContain("S1.1");
+  });
+
+  it("asks for one thread per customer", () => {
+    const decisions = decide({
+      ...base,
+      signal: "conversation.created",
+      settings: { lock_to_single_conversation: false },
+    });
+    expect(ids(decisions)).toContain("S1.2");
+  });
+});
+
 describe("signatures", () => {
   const secret = "test-secret";
   const body = JSON.stringify({ event: "message.created" });
