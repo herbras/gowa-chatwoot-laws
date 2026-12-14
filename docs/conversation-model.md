@@ -76,10 +76,25 @@ Laws A1.3, A1.4, U8.2 and A2.1 enforce the four parts. If any one is missing, th
 | Contact attributes | life of the contact | ledger owns plan and expiry |
 | Labels | life of the conversation | they are state, so they must be pruned when stale |
 
-## 5. Which laws enforce this
+## 5. What the desk audits about itself
+
+A service desk that cannot measure its own promise will invent one. Five things get measured, and each has a law that fires when the measurement is missing rather than when it is bad.
+
+| Question | Answer lives in | Law that keeps it honest |
+| --- | --- | --- |
+| Is there a response promise at all? | SLA policy per inbox | `Q1.1` refuses an inbox with no policy |
+| Did the customer leave unhappy? | CSAT response on the conversation | `Q1.2` turns a score of two or less into a ticket |
+| Could two bots answer here? | bot provider attachment | `A3.1` enforces one provider per inbox |
+| Did we message anyone at 02.00? | campaign business-hours flag | `N1.1` refuses a campaign without the flag |
+| Who changed the routing, and when? | audit log | `G1.1` refuses routing changes without an audit trail |
+
+Two housekeeping laws protect the context from the desk itself: `D1.1` blocks the first reply while a contact is a known duplicate, because merging later cannot be undone, and `R9.1` returns a reopened case to its previous owner instead of the queue.
+
+## 6. Which laws enforce this
 
 - context: `C1.1`, `C1.2`, `C1.3`
-- settings: `S1.1`, `S1.2`, `S2.1`, `A1.6`
+- settings: `S1.1`, `S1.2`, `S2.1`, `A1.6`, `Q1.1`, `G1.1`
 - who answers: `A1.1` to `A1.5`, `A2.1`, `U8.1`, `U8.2`
+- quality and governance: `Q1.2`, `Q2.1`, `A3.1`, `N1.1`, `D1.1`, `D1.2`, `W2.1`, `U9.1`, `U9.2`, `R9.1`
 
 Run `npm test` after changing any of them. The suite fails if a journey loses a surface, if a frontend law loses its render budget, or if a law loses its evidence.
